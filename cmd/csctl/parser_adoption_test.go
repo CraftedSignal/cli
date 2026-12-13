@@ -75,7 +75,7 @@ func TestWave2PreflightReportsExactParserDiagnostics(t *testing.T) {
 		{FilePath: "rules/join-spl.yaml", Rule: craftedsignal.Detection{Title: "Join child", Platform: "splunk", Query: splQuery}},
 	}
 	result := validateRules(rules)
-	if !result.Valid() || len(result.Warnings) != 5 || rules[0].Rule.Query != kqlQuery || rules[1].Rule.Query != splQuery {
+	if !result.Valid() || len(result.Warnings) != 6 || rules[0].Rule.Query != kqlQuery || rules[1].Rule.Query != splQuery {
 		t.Fatalf("preflight lost original query or parser warnings: %+v", result)
 	}
 	var output bytes.Buffer
@@ -83,10 +83,11 @@ func TestWave2PreflightReportsExactParserDiagnostics(t *testing.T) {
 	errOut = &output
 	t.Cleanup(func() { errOut = old })
 	reportValidationWarnings(result)
-	want := "  Warning: rules/opaque-kql.yaml: query: dataflow:unsupported_stage_dataflow: removed parse stage has unrepresented output\n" +
+	want := "  Warning: rules/opaque-kql.yaml: query: dataflow:unsupported_stage_dataflow: unrepresented parse output\n" +
 		"  Warning: rules/opaque-kql.yaml: query: dataflow:unresolved_field_binding: field EventID cannot be resolved in s1\n" +
 		"  Warning: rules/join-spl.yaml: query: dataflow:unsupported_stage_dataflow: unsupported field scope for join\n" +
 		"  Warning: rules/join-spl.yaml: query: boolean expression unavailable: query contains an unsupported or unrepresented boolean operand\n" +
+		"  Warning: rules/join-spl.yaml: query: dataflow:unsupported_stage_dataflow: unsupported field scope for mystery\n" +
 		"  Warning: rules/join-spl.yaml: query: uses join command — may impact test generation accuracy\n"
 	if output.String() != want {
 		t.Fatalf("preflight displayed wrong warnings:\ngot: %q\nwant: %q", output.String(), want)
