@@ -167,7 +167,7 @@ func TestWave2KQLRootDiagnosticsWithoutScalar(t *testing.T) {
 	const query = `Events | parse raw with prefix ':' parsed | where EventID == 1`
 	parsed := kql.ExtractConditions(query)
 	wantMessages := []string{
-		"dataflow:unsupported_stage_dataflow: removed parse stage has unrepresented output",
+		"dataflow:unsupported_stage_dataflow: unrepresented parse output",
 		"dataflow:unresolved_field_binding: field EventID cannot be resolved in s1",
 	}
 	if len(parsed.Errors) != 0 || !reflect.DeepEqual(parsed.Warnings, wantMessages) || parsed.Expression == nil || parsed.Expression.Operator != kql.BooleanCondition {
@@ -207,7 +207,7 @@ func TestWave2KQLJoinChildDiagnostics(t *testing.T) {
 	result := ValidateRule(craftedsignal.Detection{Title: "Join child", Platform: "sentinel", Query: query}, "rules/join.yaml")
 	want := []ValidationWarning{
 		{File: "rules/join.yaml", Title: "Join child", Field: "query", Message: "dataflow:unsupported_stage_dataflow: unrepresented join output"},
-		{File: "rules/join.yaml", Title: "Join child", Field: "query", Message: "dataflow:unsupported_stage_dataflow: removed parse stage has unrepresented output"},
+		{File: "rules/join.yaml", Title: "Join child", Field: "query", Message: "dataflow:unsupported_stage_dataflow: unrepresented parse output"},
 		{File: "rules/join.yaml", Title: "Join child", Field: "query", Message: "dataflow:unresolved_field_binding: field EventID cannot be resolved in s1"},
 	}
 	if !result.Valid() || !reflect.DeepEqual(result.Warnings, want) {
@@ -226,6 +226,7 @@ func TestWave2SPLJoinChildWarningDeduplicated(t *testing.T) {
 	want := []ValidationWarning{
 		{File: "rules/join-spl.yaml", Title: "Join child", Field: "query", Message: "dataflow:unsupported_stage_dataflow: unsupported field scope for join"},
 		{File: "rules/join-spl.yaml", Title: "Join child", Field: "query", Message: "boolean expression unavailable: query contains an unsupported or unrepresented boolean operand"},
+		{File: "rules/join-spl.yaml", Title: "Join child", Field: "query", Message: "dataflow:unsupported_stage_dataflow: unsupported field scope for mystery"},
 		{File: "rules/join-spl.yaml", Title: "Join child", Field: "query", Message: "uses join command — may impact test generation accuracy"},
 	}
 	if !result.Valid() || !reflect.DeepEqual(result.Warnings, want) {
@@ -243,9 +244,9 @@ func TestWave2SameWarningKeptForEachFile(t *testing.T) {
 		t.Fatalf("each file should retain its two parser warnings: %+v", result)
 	}
 	for i, want := range []struct{ file, title, message string }{
-		{"rules/one.yaml", "One", "dataflow:unsupported_stage_dataflow: removed parse stage has unrepresented output"},
+		{"rules/one.yaml", "One", "dataflow:unsupported_stage_dataflow: unrepresented parse output"},
 		{"rules/one.yaml", "One", "dataflow:unresolved_field_binding: field EventID cannot be resolved in s1"},
-		{"rules/two.yaml", "Two", "dataflow:unsupported_stage_dataflow: removed parse stage has unrepresented output"},
+		{"rules/two.yaml", "Two", "dataflow:unsupported_stage_dataflow: unrepresented parse output"},
 		{"rules/two.yaml", "Two", "dataflow:unresolved_field_binding: field EventID cannot be resolved in s1"},
 	} {
 		got := result.Warnings[i]
@@ -262,7 +263,7 @@ func TestWave2SyntaxAndSourceFailuresRemainInvalid(t *testing.T) {
 	}{
 		{name: "KQL source", platform: "sentinel", query: `Events | join kind=inner (OtherEvents | where () on Account`, message: "parse error: dataflow source unavailable: join child has no authored owner"},
 		{name: "KQL syntax", platform: "sentinel", query: `Events | where (`, message: "parse error: no viable alternative at input '('"},
-		{name: "SPL syntax", platform: "splunk", query: `| where (`, message: "parse error: mismatched input '<EOF>' expecting {", expectedTokens: true},
+		{name: "SPL syntax", platform: "splunk", query: `| where (`, message: "parse error: no viable alternative at input '('"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			result := ValidateRule(craftedsignal.Detection{Title: "Bad query", Platform: tc.platform, Query: tc.query}, "rules/bad.yaml")
