@@ -2,6 +2,7 @@ package validate
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -83,7 +84,9 @@ func TestParserAdoptionQueryDiagnostics(t *testing.T) {
 		{"KQL supported", "sentinel", `Events | where EventID == 1`, true, false},
 		{"LEQL loose", "rapid7", `where(user=admin, loose)`, true, false},
 		{"SPL incomplete Boolean", "splunk", `search * | where x="u" OR (x="v" AND len(y)>2)`, true, true},
-		{"invalid KQL", "sentinel", `Events | where (`, false, false},
+		// Predicate syntax recovery also yields an incomplete-expression warning;
+		// TestWave2SyntaxAndSourceFailuresRemainInvalid pins its exact text.
+		{"invalid KQL", "sentinel", `Events | where (`, false, true},
 		{"invalid LEQL", "rapid7", `where(`, false, false},
 		{"invalid SPL", "splunk", `search * | where (`, false, false},
 	} {
@@ -259,10 +262,12 @@ func TestWave2SameWarningKeptForEachFile(t *testing.T) {
 func TestWave2SyntaxAndSourceFailuresRemainInvalid(t *testing.T) {
 	for _, tc := range []struct {
 		name, platform, query, message string
-		expectedTokens                 bool // the message continues with the grammar's expected-token set
+		expectedTokens                 bool     // the message continues with the grammar's expected-token set
+		warnings                       []string // non-blocking parser diagnostics that accompany the error
 	}{
 		{name: "KQL source", platform: "sentinel", query: `Events | join kind=inner (OtherEvents | where () on Account`, message: "parse error: dataflow source unavailable: join child has no authored owner"},
-		{name: "KQL syntax", platform: "sentinel", query: `Events | where (`, message: "parse error: no viable alternative at input '('"},
+		{name: "KQL syntax", platform: "sentinel", query: `Events | where (`, message: "parse error: no viable alternative at input '('",
+			warnings: []string{"boolean-expression: syntax recovery affects predicate ownership, so no complete expression can be published"}},
 		{name: "SPL syntax", platform: "splunk", query: `| where (`, message: "parse error: no viable alternative at input '('"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -278,6 +283,13 @@ func TestWave2SyntaxAndSourceFailuresRemainInvalid(t *testing.T) {
 			want := ValidationError{File: "rules/bad.yaml", Title: "Bad query", Field: "query", Message: tc.message}
 			if !reflect.DeepEqual(got, want) {
 				t.Fatalf("parser failure must invalidate exact source: got=%+v want=%+v", got, want)
+			}
+			var wantWarnings []ValidationWarning
+			for _, message := range tc.warnings {
+				wantWarnings = append(wantWarnings, ValidationWarning{File: "rules/bad.yaml", Title: "Bad query", Field: "query", Message: message})
+			}
+			if !slices.Equal(result.Warnings, wantWarnings) {
+				t.Fatalf("parser failure warnings lost text or attribution: got=%+v want=%+v", result.Warnings, wantWarnings)
 			}
 		})
 	}
