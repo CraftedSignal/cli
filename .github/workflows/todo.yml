@@ -23,7 +23,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
       - name: TODO to Issue
-        uses: alstr/todo-to-issue-action@37bb7b56e58569ef273b60678048030a7f0c261a
+        uses: alstr/todo-to-issue-action@b099e8a0fad177c640ba0dddff790b21e18e1fbe
         with:
           IDENTIFIERS: '[{"name": "TODO", "labels": ["todo"]}, {"name": "FIXME", "labels": ["bug", "priority"]}, {"name": "HACK", "labels": ["tech-debt"]}, {"name": "OPTIMIZE", "labels": ["performance"]}]'
           CLOSE_ISSUES: true
